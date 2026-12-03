@@ -1,6 +1,6 @@
 # References
 
-`randomization-patterns.md`, `form-patterns.md`, and `timing.md` are home-grown (RCT randomization recipes, general form-design patterns, and the cross-project timing convention for this skill).
+`randomization-patterns.md`, `form-patterns.md`, `timing.md`, `gsheet-workflow.md`, and `server-console-api.md` are home-grown (RCT randomization recipes, general form-design patterns, the cross-project timing convention, Google Sheets editing recipes, and the SurveyCTO server/console API notes for this skill).
 
 Everything else in this directory, plus the sibling `assets/` directory (XLSForm template,
 field-plugin test harness and template, dataset validator, CommCare loader), is vendored from
