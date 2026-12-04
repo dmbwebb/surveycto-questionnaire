@@ -12,7 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import requests
 import surveycto_upload as su
 
-S = 'kilongajfl.surveycto.com'; U = 'duncan.webb@psemail.eu'
+S = 'kilongajfl.surveycto.com'
+U = os.environ.get('SURVEYCTO_USERNAME') or su.find_keychain_account(S)
+if not U: sys.exit('Set SURVEYCTO_USERNAME or save the SurveyCTO login in Keychain first.')
 args = [a for a in sys.argv[1:] if a != '--execute']; EXECUTE = '--execute' in sys.argv
 ARCH, FORMS = args[0], args[1:]
 pw = su.read_keychain_password(S, U)

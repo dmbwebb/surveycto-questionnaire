@@ -219,7 +219,8 @@ def test_translation_comment_fails_loudly_without_creating_substitute(
     ).execute().get("comments", [])
 
     with pytest.raises(UnsupportedCellCommentsError) as exc:
-        add_translation_comment(tab, 2, "label")
+        add_translation_comment(tab, 2, "label",
+                                assignee_email="translator@example.org")
 
     assert "cell comments with @mentions cannot be created" in str(exc.value)
 

@@ -12,6 +12,7 @@ Sheets UI. Header row is row 1; data starts at row 2.
 """
 from __future__ import annotations
 
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -585,7 +586,10 @@ def get_text_color(tab: TabHandle, row: int, header_name: str
 
 # ---------- Google Sheets cell comments ----------
 
-DEFAULT_TRANSLATION_ASSIGNEE_EMAIL = "elianeralison@gmail.com"
+# The project translator's Google account, kept out of this public repo:
+# set SURVEYCTO_TRANSLATION_ASSIGNEE_EMAIL locally, or pass assignee_email.
+DEFAULT_TRANSLATION_ASSIGNEE_EMAIL = os.environ.get(
+    "SURVEYCTO_TRANSLATION_ASSIGNEE_EMAIL", "")
 DEFAULT_TRANSLATION_COMMENT_TEMPLATE = "@{email} traduction \u00e0 v\u00e9rifier stp"
 
 _CELL_COMMENTS_UNSUPPORTED_MESSAGE = (
@@ -650,7 +654,7 @@ def add_translation_comment(
 ) -> dict:
     """Add the project-standard translation comment to a Google Sheets cell.
 
-    Default text is ``@elianeralison@gmail.com traduction a verifier stp``
+    Default text is ``@<translator email> traduction a verifier stp``
     (with accents in the actual string).
     See ``add_cell_comment`` for the current fail-loud behavior.
     """

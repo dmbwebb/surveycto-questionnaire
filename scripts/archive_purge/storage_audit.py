@@ -8,7 +8,9 @@ import argparse, datetime, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import surveycto_upload as su
 
-S = 'kilongajfl.surveycto.com'; U = 'duncan.webb@psemail.eu'
+S = 'kilongajfl.surveycto.com'
+U = os.environ.get('SURVEYCTO_USERNAME') or su.find_keychain_account(S)
+if not U: sys.exit('Set SURVEYCTO_USERNAME or save the SurveyCTO login in Keychain first.')
 ap = argparse.ArgumentParser(); ap.add_argument('--top', type=int, default=25); ap.add_argument('--json')
 a = ap.parse_args()
 
