@@ -362,14 +362,17 @@ def convert_survey_to_txt(
             if strip_html and label:
                 label = strip_html_tags(label)
             lines.append("")
-            lines.append(f"## {label}")
+            # group relevance gates every question inside, so it must show here
+            gate = f" (If: {q['relevance']})" if include_relevance and q['relevance'] else ""
+            lines.append(f"## {label}{gate}")
 
         elif q_type == 'begin' and choice_list == 'repeat':
             # Format repeat groups similarly
             if strip_html and label:
                 label = strip_html_tags(label)
             lines.append("")
-            lines.append(f"### [REPEAT] {label}")
+            gate = f" (If: {q['relevance']})" if include_relevance and q['relevance'] else ""
+            lines.append(f"### [REPEAT] {label}{gate}")
 
         elif q_type == 'end':
             # Skip end group/repeat markers
@@ -380,7 +383,9 @@ def convert_survey_to_txt(
             if strip_html and label:
                 label = strip_html_tags(label)
             lines.append("")
-            lines.append(f"## {label}")
+            # group relevance gates every question inside, so it must show here
+            gate = f" (If: {q['relevance']})" if include_relevance and q['relevance'] else ""
+            lines.append(f"## {label}{gate}")
 
         elif q_type == 'note':
             # Regular notes without variable names
