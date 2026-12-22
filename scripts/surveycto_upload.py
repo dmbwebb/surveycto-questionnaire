@@ -291,7 +291,8 @@ def load_session(
     Order of preference:
       1. Explicit ``cookie_string`` arg (e.g. "JSESSIONID=...; _uid=...")
       2. SURVEYCTO_COOKIE environment variable
-      3. macOS Keychain credential when a username is supplied
+      3. macOS Keychain credential, for ``username`` if given, else
+         SURVEYCTO_USERNAME, else the account saved for this server
       4. Chrome cookie jar (default profile, domain-filtered)
 
     ``auth_mode`` can force ``keychain`` or ``chrome``. In ``auto`` mode, a
@@ -565,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--username", default=DEFAULT_USERNAME,
         help="SurveyCTO login email for Keychain authentication. Defaults to "
-             "$SURVEYCTO_USERNAME.",
+             "$SURVEYCTO_USERNAME, else the account saved for the server.",
     )
     p.add_argument(
         "--auth", choices=("auto", "keychain", "chrome"), default="auto",

@@ -21,19 +21,13 @@ Edit primitives (`gsheet_edit.py`), rate limits, row-shift and bulk insert/delet
 
 ## Setup (one-time)
 
-The example commands below reference scripts via `$SURVEYCTO_SKILL_DIR`. Set this env var once in your shell profile (`~/.zshrc`, `~/.bashrc`, etc.) so the examples work from any working directory:
+The example commands below use `$SURVEYCTO_SKILL_DIR`, and uploads need `$SURVEYCTO_SERVER` (no default is shipped). For your own terminal, export both in your shell profile. Claude Code's Bash tool does not see those exports and keeps no variables between calls, so there start each command that uses them with this line (or pass `--server`):
 
 ```bash
-export SURVEYCTO_SKILL_DIR="$HOME/.claude/skills/surveycto-questionnaire"
+export SURVEYCTO_SKILL_DIR="$HOME/.claude/skills/surveycto-questionnaire" SURVEYCTO_SERVER="your-server.surveycto.com"
 ```
 
 Run every script in this skill with `~/.venvs/lifecoach/bin/python3` (the examples below write `python3` for brevity): bare `python3` can be the system 3.9 interpreter without `pandas`, `browser_cookie3` or the Google libraries. Install any missing upload deps (`browser_cookie3 requests`) into that venv. The same venv runs the google-docs/drive/sheets/email scripts.
-
-For the upload script, also set your SurveyCTO server host (no default is shipped):
-
-```bash
-export SURVEYCTO_SERVER="your-server.surveycto.com"
-```
 
 ## Validate with the checker
 
@@ -45,19 +39,7 @@ python3 "$SURVEYCTO_SKILL_DIR/scripts/surveycto_checker.py" <path_to_xlsform.xls
 
 The default profile is SurveyCTO and enforces the SurveyCTO-specific `calculate_here` timing pattern. For an ODK or Kobo target, pass `--platform odk` or `--platform kobo`; all portable checks still run, but the incompatible SurveyCTO timing check is skipped.
 
-The checker catches errors that will break the form on SurveyCTO:
-- References to non-existent fields (typos in `${field_name}`)
-- Undefined choice lists
-- Expression syntax errors (unbalanced parentheses, unclosed quotes)
-- Duplicate field names
-- Missing "other specify" fields
-- select_multiple exclusive option constraints
-- Missing or malformed survey and section timing
-- Missing Hindi translations
-- Formatting/conditional formatting preservation
-- And more
-
-Run it after each substantial change (new questions, renames, logic changes) so errors stay attributable to the change that caused them, and repeat until it reports zero errors. Warnings are informational; errors must be resolved.
+The table under "Checker Validations" below lists what it checks. Run it after each substantial change (new questions, renames, logic changes) so errors stay attributable to the change that caused them, and repeat until it reports zero errors. Warnings are informational; errors must be resolved.
 
 Note: when `settings.version` holds an unevaluated formula (no cached value — e.g. any xlsx freshly saved by openpyxl), the checker auto-launches Excel via `recalc_excel.sh` to evaluate it, which steals keyboard focus (see upload gotchas). To check a form without triggering Excel, run the checker on a scratch copy whose version cell is overwritten with a static string.
 
@@ -102,6 +84,9 @@ The checker (`surveycto_checker.py`) performs these checks:
 | Cell formatting | Warning | Red text (unverified translations) removed |
 | Encryption public key | Error | PEM-wrapped, whitespace-containing, invalid-base64, or non-DER `settings.public_key` |
 | Version formula | Warning | Settings version formula not evaluated |
+| Dynamic choice labels | Error | `search()` choice rows with HTML markup in a value, name or label cell, in any language column (those cells must hold bare column names) |
+| Arithmetic on `end` | Warning | A plain `calculate` that uses the `end` metadata field, which exports empty |
+| Audio audits | Error/Warning | Errors: an audit or anchor inside a repeat, `${...}` in an anchor, or an anchor on a field that is missing or never shown on screen (`calculate`, group rows). Warnings: `p=` combined with field anchors, or a single audit covering most of a long form |
 
 ---
 
@@ -109,7 +94,7 @@ The checker (`surveycto_checker.py`) performs these checks:
 
 Convert XLSForm surveys to human-readable text format using the CLI tool.
 
-**Requirements:** Python 3 with openpyxl (`pip install openpyxl`)
+**Requirements:** openpyxl, which the venv named in Setup already has.
 
 ```bash
 # Basic usage - creates survey_questions.txt in same directory
@@ -132,12 +117,12 @@ python3 "$SURVEYCTO_SKILL_DIR/scripts/surveycto_to_txt.py" survey.xlsx --keep-ht
 ```
 
 Output format:
-- Group headers become `## Section Name`
-- Repeat groups become `### [REPEAT] Group Name`
+- Group headers become `## Section Name (If: relevance)`; the condition appears only when the group has one
+- Repeat groups become `### [REPEAT] Group Name (If: relevance)`, likewise
 - Questions become `• [variable_name] (If: relevance): Question text`
 - Select questions show choices indented below: `    - Choice label`
 - Calculate fields show: `• [variable_name] (calculate): formula`
-- Notes ending with `_header` become section headers
+- Notes ending with `_header` become section headers, with their relevance shown the same way
 - Disabled fields and duration calculations are skipped
 
 **⚠️ When to use this tool vs. reading Excel directly:**
@@ -180,10 +165,10 @@ the repository, shell history, environment, or a command-line argument:
 
 The command saves a per-server Keychain item and immediately verifies a real
 console login without uploading anything. Repeat it to replace a changed
-password. For unattended use, pass the same `--username` or set
-`$SURVEYCTO_USERNAME`. Run setup in a local Terminal or cmux pane on each Mac:
-macOS blocks writes to the login Keychain from SSH sessions. Once saved, run
-unattended uploads from a local Terminal or cmux process, including a cmux
+password. Later runs find the saved account themselves; pass `--username` only
+to choose between several accounts on one server. Run setup in a local Terminal
+or cmux pane on each Mac: macOS blocks writes to the login Keychain from SSH
+sessions. Once saved, run unattended uploads from a local Terminal or cmux process, including a cmux
 session you control remotely. Big Mac raw SSH processes cannot read the login
 Keychain, so do not run the upload command directly over SSH there.
 
@@ -240,14 +225,15 @@ is never printed or persisted elsewhere.
 
 | Flag | Default | Description |
 |---|---|---|
-| `form_xlsx` (positional) | — | Path to the form `.xlsx` file (required) |
+| `form_xlsx` (positional) | none | Path to the form `.xlsx` file (omit when using `--from-gsheet`) |
+| `--from-gsheet DOC_ID_OR_POINTER` | none | Export a Google Sheet to a temporary xlsx and upload that |
 | `-u`, `--update FORM_ID` | new form | Replace an existing form (e.g. `ai_screening_main_v1`) |
 | `-m`, `--media FILE` | none | Attach a media file. Pass repeatedly for multiple files. |
 | `--server HOST` | `$SURVEYCTO_SERVER` (required if env var unset) | SurveyCTO server hostname |
 | `--parent-group-id N` | `1` | Group ID to upload into (`1` = root) |
 | `--draft` | off | Upload as draft instead of deploying immediately |
 | `--cookie 'JSESSIONID=...; _uid=...'` | Chrome cookie jar | Override cookie source |
-| `--username EMAIL` | `$SURVEYCTO_USERNAME` | Account for Keychain authentication |
+| `--username EMAIL` | `$SURVEYCTO_USERNAME`, else the server's saved Keychain account | Account for Keychain authentication |
 | `--auth auto\|keychain\|chrome` | `auto` | Choose authentication source; auto prefers a configured Keychain item |
 | `--setup-keychain` | off | Securely prompt for and store the password, then verify login; no form required |
 | `--login-only` | off | Verify console authentication without uploading |
@@ -260,14 +246,14 @@ is never printed or persisted elsewhere.
 - `2` — network/HTTP error
 - `3` — server-side rejection (form parse error, version-bump rule, validation, etc.) — the server's error message is printed verbatim
 
-Server and console API (the upload request format, deployed-file and XForm checks, `--auth auto` needing `$SURVEYCTO_USERNAME`, draft compiles, submission data, user management, server datasets and `search()`/`pulldata` prefill, repeat-over-picks and `join()` patterns, console automation, wide-JSON data pulls and the 417 rate limit, purging submissions): [`references/server-console-api.md`](references/server-console-api.md).
+Server and console API (the upload request format, deployed-file and XForm checks, draft compiles, submission data, user management, server datasets and `search()`/`pulldata` prefill, repeat-over-picks and `join()` patterns, console automation, wide-JSON data pulls and the 417 rate limit, purging submissions): [`references/server-console-api.md`](references/server-console-api.md).
 
 ### Common gotchas
 
-- **Version bump rule.** SurveyCTO refuses to replace a form unless `settings.version` in the new xlsx is **lexically greater** than the deployed version. Versions are also capped at **10 digits** ("must be a number less than or equal to 9999999999") — `YYYYMMDDHHMM` is rejected; for same-day redeploys use `YYYYMMDD` + a 2-digit quarter-hour serial (`(hour*60+min)//15`, 00–95). The CLI passes the server's exact error message through (e.g. `you can't change the form attachments without also increasing the version number ... lexically greater than the previous one (2026040705)`). Bump the version in the `settings` sheet of the xlsx and retry. The convention used in this project is `YYYYMMDDNN` (e.g. `2026040801`). If you wrote the version as a `NOW()`-based formula, run `recalc_excel.sh` to evaluate it before uploading — SurveyCTO does not evaluate Excel formulas.
+- **Version bump rule.** SurveyCTO refuses to replace a form unless `settings.version` in the new xlsx is **lexically greater** than the deployed version. Versions are also capped at **10 digits** ("must be a number less than or equal to 9999999999") — `YYYYMMDDHHMM` is rejected; for same-day redeploys use `YYYYMMDD` + a 2-digit quarter-hour serial (`(hour*60+min)//15`, 00–95). The CLI passes the server's exact error message through (e.g. `you can't change the form attachments without also increasing the version number ... lexically greater than the previous one (2026040705)`). Bump the version in the `settings` sheet of the xlsx and retry, keeping the format the form already uses (see settings `version` under XLSForm Structure). If you wrote the version as a `NOW()`-based formula, run `recalc_excel.sh` to evaluate it before uploading — SurveyCTO does not evaluate Excel formulas.
 - **Field-plugin manifest version bump rule.** The same lexically-greater rule applies independently to attached field-plugin zips. SurveyCTO scans the `version` field in `manifest.json` inside the `.fieldplugin.zip` and rejects with `The version of the field plug-in "<name>" (<old>) should be greater than <old>` if it isn't bumped. Bump `manifest.json::version` (project convention `YYYY.MDD.HHMM`, e.g. `2026.508.1130`) before rebuilding the zip — re-uploading an unchanged-version plugin under the same form fails even if the form xlsx version is fresh. From October the convention breaks lexically (`2026.1124.x` sorts below `2026.808.x`), so late-year builds use `YYYY.999.MMDDHHMM` (SurveyCTO accepted `2026.999.11241305` over `2026.808.1631`, 24 Nov 2026) until the year changes.
 - **`#ERROR!` in upload-sensitive columns.** Google Sheets formulas can leave `#ERROR!` in columns SurveyCTO parses (`required`, `relevance`, `calculation`, `constraint`, etc.); SurveyCTO rejects these with messages like `Invalid 'required' expression [#ERROR!]`. Clear the bad cell in the live gsheet and retry. Ignore `#ERROR!` in unnamed helper columns unless it feeds a parsed column.
-- **`--auth auto` needs `$SURVEYCTO_USERNAME`,** which Claude Code's Bash tool environment lacks; without it the CLI silently falls back to Chrome and fails. Export it or pass `--username <login> --auth keychain` (details in [`references/server-console-api.md`](references/server-console-api.md)).
+- **A Chrome authentication error under `--auth auto`** usually means this Mac has no matching Keychain item for the server. Run `--setup-keychain`. `--auth keychain` fails with a Keychain error instead of trying Chrome.
 - **Stored password changed.** If Keychain authentication is rejected, rerun `--setup-keychain --username ...` on that Mac. The item is replaced in place and the command verifies it immediately.
 - **External single sign-on accounts.** Keychain login cannot automate a Google or other external identity-provider flow. Use a local SurveyCTO password account, or fall back to a live Chrome session for that account.
 - **Session expired.** Keychain mode creates a fresh session each run. In Chrome mode, an expired `JSESSIONID` requires logging into the SurveyCTO console again.
@@ -294,7 +280,7 @@ cp "$SURVEYCTO_SKILL_DIR/assets/xlsform-template.xlsx" path/to/new_form.xlsx
 
 The template (vendored from the official SurveyCTO skill) ships with the exact SurveyCTO column headers on all three sheets, starter metadata rows (`starttime`/`endtime`/`deviceid`/`username`, `device_info`/`duration` calculates, a `caseid` row — delete `caseid` for non-case-management forms), a `yesno` choice list, `help-survey`/`help-choices`/`help-settings` reference sheets, the type-based conditional formatting that this skill's checker verifies, and a NOW()-based auto-updating `version` formula. A from-scratch workbook loses all of that and immediately fails the checker's conditional-formatting check. Then edit the copy with openpyxl (see Best Practices below).
 
-- The template's version formula is `=TEXT(YEAR(NOW())-2000, "00") & ...` — this project's convention adds a `+2` year offset (`YEAR(NOW())-2000+2`) to stay lexically greater than legacy versions. Fine for a brand-new form either way; apply the `+2` variant when consistency with this project's other forms matters.
+- The template's version formula is `=TEXT(YEAR(NOW())-2000, "00") & ...`, which is fine for a brand-new form. Some existing form families add a `+2` year offset to stay above older versions; when the new form replaces or joins one of those, use their format.
 - Set `form_title`/`form_id` in settings row 2 (`default_language` is `english`).
 - For a SurveyCTO-targeted form, add the mandatory section-timing rows described in [Section timing and timestamps](references/timing.md) as the questionnaire structure is built. In a new form, every substantive section needs start and end checkpoints, a guarded duration, and wall-clock timestamps; the form needs the same paired pattern for overall interview timing.
 - When form B derives from an existing form A, the build-script pattern below (copy the project's own form, not the template) is the right move.
@@ -481,7 +467,7 @@ When authoring or debugging a `.fieldplugin.zip`, read [`references/field-plugin
 
 ## Converting Forms from Other Platforms
 
-Converting a Kobo/ODK XLSForm, CommCare XForms XML, or Qualtrics `.qsf` export into a SurveyCTO form: read [`references/form-conversion.md`](references/form-conversion.md) first (workflow contract: read source with your own tooling, plan the full mapping, convert onto a template copy, write a conversion report next to the output), then the platform reference (`form-conversion-kobo.md`, `-odk.md`, `-commcare.md`, `-qualtrics.md`). Add the mandatory [section timing and timestamps](references/timing.md) even when the source form omitted them. Highest-value rules: Kobo `begin_kobomatrix`/`kobo--*` tokens are rejected outright (expand matrices into `field-list` groups); ODK forms sometimes put the default language only in `label::English` leaving `label` empty, which silently breaks the form.
+Converting a Kobo/ODK XLSForm, CommCare XForms XML, or Qualtrics `.qsf` export into a SurveyCTO form: read [`references/form-conversion.md`](references/form-conversion.md) first (workflow contract: read source with your own tooling, plan the full mapping, convert onto a template copy, write a conversion report next to the output), then the platform reference (`form-conversion-kobo.md`, `-odk.md`, `-commcare.md`, `-qualtrics.md`). Where these guides, or `translation.md`, say to apply edits through the MCP tools, edit the template copy with openpyxl (or the live Sheet with `gsheet_edit.py`) and run our checker instead. Add the mandatory [section timing and timestamps](references/timing.md) even when the source form omitted them. Highest-value rules: Kobo `begin_kobomatrix`/`kobo--*` tokens are rejected outright (expand matrices into `field-list` groups); ODK forms sometimes put the default language only in `label::English` leaving `label` empty, which silently breaks the form.
 
 ## Resources
 

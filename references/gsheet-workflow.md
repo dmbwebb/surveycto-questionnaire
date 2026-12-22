@@ -87,7 +87,7 @@ K2 forms use an explicit `a_traduire` column in the survey/choices tabs to flag 
 
 True Google Sheets cell comments with @mentions are **not currently automatable through the public Google APIs**. Existing UI-created comments appear through Drive `comments().list()` as anchored comments with `htmlContent` such as `@<a href="mailto:...">...</a>`, but Google documents that developer-defined Drive comment anchors are saved while Google Workspace editor apps treat them as unanchored. The Sheets API exposes cell `note`, not cell comments, and notes do not notify tagged users.
 
-For that reason, `gsheet_edit.add_cell_comment(...)` and `add_translation_comment(...)` exist as fail-loud helpers: they validate the target shape and then raise `UnsupportedCellCommentsError` rather than creating a misleading note or file-level comment. The project default translation mention is `@<translator's Google account> traduction à vérifier stp` (the K2 Malagasy translation reviewer; the address is set as `DEFAULT_TRANSLATION_ASSIGNEE_EMAIL` in `scripts/gsheet_edit.py`).
+For that reason, `gsheet_edit.add_cell_comment(...)` and `add_translation_comment(...)` exist as fail-loud helpers: they validate the target shape and then raise `UnsupportedCellCommentsError` rather than creating a misleading note or file-level comment. The project default translation mention is `@<translator's Google account> traduction à vérifier stp` (the project's translation reviewer; the address comes from `$SURVEYCTO_TRANSLATION_ASSIGNEE_EMAIL`, empty by default, or the `assignee_email` argument).
 
 ### Tests
 

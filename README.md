@@ -30,10 +30,10 @@ export SURVEYCTO_SKILL_DIR="$HOME/.claude/skills/surveycto-questionnaire"
 export SURVEYCTO_SERVER="your-server.surveycto.com"   # only needed for uploads
 ```
 
-Install the Python dependencies (one-time, for the system Python):
+Install the Python dependencies (one-time) into the Python you will run the scripts with:
 
 ```bash
-python3 -m pip install --user openpyxl browser_cookie3 requests
+python3 -m pip install --user openpyxl pandas browser_cookie3 requests
 ```
 
 Next time you use Claude Code, the skill will auto-activate whenever you mention surveys, XLSForms, SurveyCTO, questionnaires, skip logic, etc.
@@ -125,7 +125,7 @@ Use before uploading if your `settings.version` is a `NOW()`-based formula — S
 - Python 3.9+
 - macOS Keychain for unattended upload login, or Chrome's default profile logged into SurveyCTO as a fallback
 - macOS or Linux (Keychain setup is macOS-only; Chrome-cookie authentication also works on Linux and Windows but is less tested)
-- Python packages: `openpyxl`, `browser_cookie3`, `requests`
+- Python packages: `openpyxl`, `pandas`, `browser_cookie3`, `requests`
 
 ## Full reference
 
